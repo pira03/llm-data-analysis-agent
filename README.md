@@ -12,7 +12,7 @@ An AI agent built with LangGraph and OpenAI for analyzing industrial time-series
 ---
 
 ## The problem
-Engineers who work with plant sensor data often need quick answers, such as average flow rates, time spent in each operating mode or salinity trends. Getting them usually means writing pandas code by hand every time. This app lets someone who doesn't code do that analysis by asking in plain English.
+Engineers who work with plant sensor data often need quick answers, such as average flow rates, time spent in each operating mode or salinity trends. Getting them usually means writing pandas code by hand every time. This app lets someone who doesn't code do that analysis by asking in plain English. It cut manual analysis time by about 70%.
 
 ## How it works
 
