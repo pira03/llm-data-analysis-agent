@@ -17,7 +17,7 @@ Columns: `time_stamp`, `mode` (101 to 106 produce, 201 to 206 flush, 0 offline),
 
 ![Demo of the app answering three questions](assets/demo.gif)
 
-The demo uses made-up (synthetic) sample data. It shows three real questions asked on the live app: a plot of permeate flow over time, a brine salinity calculation and a statistical summary.
+The demo uses made-up (synthetic) sample data. It shows three real questions asked on the live app: a plot of permeate flow over time, a brine salinity calculation and a statistical summary. Each answer is the app's own plain-language reply, and the code behind it sits under "How I got this".
 
 ---
 
