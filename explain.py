@@ -6,12 +6,15 @@ produced (printed output, new columns, the numbers behind a chart) and
 asks Claude to say what they show. Claude only sees those facts, so the
 answer can't mention numbers that aren't in the result.
 """
+import re
+
 import pandas as pd
 
 EXPLAIN_SYSTEM_PROMPT = """You explain the result of a data analysis to someone who doesn't code.
 Write one or two short, plain sentences on what the result shows.
 Rules:
 - Use only the facts you are given. Every number you write must appear in the facts.
+- The numbers are already rounded. Write them exactly as given.
 - Don't add units. The units of the data aren't known.
 - Don't describe the code or how the result was made.
 - Don't give advice and don't guess at causes.
@@ -31,9 +34,30 @@ def _numbers(values) -> pd.Series | None:
     return series if len(series) else None
 
 
+# A decimal number with three or more digits after the point, not part of a
+# date, a version number or a longer run of digits.
+LONG_DECIMAL = re.compile(r"(?<![\d.])-?\d+\.\d{3,}(?![\d.])")
+
+
 def _round(value: float) -> str:
-    """Round to 4 significant figures, without scientific notation."""
+    """Round to about 4 significant figures, without scientific notation.
+
+    Whole-number digits are never dropped: 123456.789 becomes 123457.
+    """
+    value = float(value)
+    if value == 0 or not pd.notna(value):
+        return f"{value:g}"
+    whole_digits = len(str(int(abs(value)))) if abs(value) >= 1 else 0
+    if whole_digits >= 4:
+        return f"{round(value):d}"
+    if whole_digits:
+        return f"{round(value, 4 - whole_digits):.10g}"
     return f"{float(f'{value:.4g}'):.10g}"
+
+
+def _round_text(text: str) -> str:
+    """Shorten long decimals in printed output, e.g. 2807.027948 to 2807."""
+    return LONG_DECIMAL.sub(lambda m: _round(float(m.group())), text)
 
 
 def _describe(series: pd.Series) -> str:
@@ -46,8 +70,9 @@ def build_facts(question, printed, columns_before, df_after, fig) -> str:
     facts = [f"Question: {question}"]
 
     if printed:
-        text = printed[:MAX_PRINTED_CHARS]
-        if len(printed) > MAX_PRINTED_CHARS:
+        rounded = _round_text(printed)
+        text = rounded[:MAX_PRINTED_CHARS]
+        if len(rounded) > MAX_PRINTED_CHARS:
             text += "\n(output cut short)"
         facts.append(f"Printed output:\n{text}")
 
