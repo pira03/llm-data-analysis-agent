@@ -104,8 +104,10 @@ if "df" in st.session_state:
 
             # Safe execution namespace
             exec_namespace = {"df": st.session_state.get("df", None),
-                            "salinity_calculator": salinity_calculator,
-                            "processed_mode": processed_mode,
+                            # Pass the plain functions. The LangChain tool objects
+                            # can't be used with pandas .apply().
+                            "salinity_calculator": salinity_calculator.func,
+                            "processed_mode": processed_mode.func,
                             "pd": pd,
                             "np": np,
                             "px": px,
