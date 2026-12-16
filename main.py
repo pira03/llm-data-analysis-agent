@@ -200,7 +200,8 @@ if "df" in st.session_state:
                           "math": math
                           }
 
-        columns_before = list(exec_namespace["df"].columns) if exec_namespace["df"] is not None else []
+        df_before = exec_namespace["df"].copy() if exec_namespace["df"] is not None else None
+        columns_before = list(df_before.columns) if df_before is not None else []
         code_ran = False
         output_buffer = io.StringIO()
         try:
@@ -221,16 +222,20 @@ if "df" in st.session_state:
             st.subheader("Output")
             st.code(captured_output)
 
-        # Keep the updated DataFrame only if the code left a DataFrame behind
-        if isinstance(exec_namespace.get("df"), pd.DataFrame):
-            st.session_state.df = exec_namespace["df"]
-            st.subheader("DataFrame preview")
-            st.dataframe(exec_namespace["df"].head(10))
-
         # Display Plotly figure
         if "fig" in exec_namespace:
             st.subheader("Plot")
             st.plotly_chart(exec_namespace["fig"], width="stretch")
+
+        # Keep the updated DataFrame only if the code left a DataFrame behind.
+        # The preview stays folded unless the question changed the data,
+        # for example by adding a column.
+        if isinstance(exec_namespace.get("df"), pd.DataFrame):
+            st.session_state.df = exec_namespace["df"]
+            data_changed = df_before is None or not exec_namespace["df"].equals(df_before)
+            label = "Data preview (updated)" if data_changed else "Data preview"
+            with st.expander(label, expanded=data_changed):
+                st.dataframe(exec_namespace["df"].head(10))
 
         if code_ran:
             facts = build_facts(
