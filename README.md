@@ -77,6 +77,7 @@ The model is saved in the `.cache/fastembed` folder inside the project. If the d
 ├── main.py            # Streamlit UI and code execution
 ├── chatbot.py         # LangGraph agent, tools, few-shot retriever
 ├── safety.py          # Checks on the generated code before it runs
+├── api_errors.py      # Clear messages when a Claude API call fails
 ├── prompt.py          # System prompt and few-shot examples
 ├── notebooks/         # Exploration and prototyping
 └── sample_data/       # Synthetic plant data for the demo

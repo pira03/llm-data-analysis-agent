@@ -5,6 +5,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 import uuid
 import hmac
 import anthropic
+from api_errors import explain_api_error
 from dotenv import load_dotenv
 from langchain_anthropic import ChatAnthropic
 from prompt import system_prompt
@@ -68,6 +69,9 @@ def check_access_code():
 
 st.title("Plant Time Series Data Analysis")
 check_access_code()
+if not os.getenv("ANTHROPIC_API_KEY"):
+    st.error("ANTHROPIC_API_KEY isn't set. Add it to your .env file, or to the app's secrets when deployed.")
+    st.stop()
 main_agent = get_agent()
 if main_agent.embedding_error:
     st.info(
@@ -146,14 +150,11 @@ if "df" in st.session_state:
 
         try:
             ai_response = main_agent.graph_agent.invoke({"messages": messages}, config=config)
-        except anthropic.AuthenticationError:
-            st.error("The app's Claude API key is missing or wrong.")
-            st.stop()
-        except anthropic.RateLimitError:
-            st.error("The demo is busy right now. Please try again in a minute.")
-            st.stop()
-        except anthropic.APIError:
-            st.error("The AI service couldn't answer right now. Please try again later.")
+        except anthropic.APIError as error:
+            message, details = explain_api_error(error)
+            st.error(message)
+            with st.expander("Details"):
+                st.code(details)
             st.stop()
 
         last_message = ai_response['messages'][-1]
