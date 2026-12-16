@@ -3,7 +3,6 @@ from dotenv import load_dotenv
 import plotly.express as px
 import pandas as pd
 from langchain_core.tools import tool
-import math
 import numpy as np
 from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.memory import MemorySaver
@@ -11,6 +10,7 @@ from typing import TypedDict, Annotated
 import operator
 from langchain_core.messages import AnyMessage, SystemMessage, ToolMessage, HumanMessage
 import json
+import math
 import os
 import re
 import uuid
@@ -21,38 +21,64 @@ from prompt import few_shots
 
 
 
+# Practical Salinity Scale 1978 (PSS-78), a public standard for converting
+# conductivity to salinity. Source: Fofonoff and Millard (1983), "Algorithms
+# for computation of fundamental properties of seawater", UNESCO Technical
+# Papers in Marine Science 44, with the low-salinity extension from Hill,
+# Dauphinee and Woods (1986), IEEE Journal of Oceanic Engineering 11(1).
+PSS78_A = (0.0080, -0.1692, 25.3851, 14.0941, -7.0261, 2.7081)
+PSS78_B = (0.0005, -0.0056, -0.0066, -0.0375, 0.0636, -0.0144)
+PSS78_C = (0.6766097, 2.00564e-2, 1.104259e-4, -6.9698e-7, 1.0031e-9)
+PSS78_K = 0.0162
+STANDARD_SEAWATER_MS_CM = 42.914  # conductivity of salinity 35 at 15 °C
+
+
+def practical_salinity(conductivity_us_cm, temperature_c=25.0):
+    """PSS-78 practical salinity at surface pressure. Conductivity in µS/cm."""
+    t = temperature_c
+    ratio = (conductivity_us_cm / 1000.0) / STANDARD_SEAWATER_MS_CM
+    rt = ratio / sum(c * t ** i for i, c in enumerate(PSS78_C))
+    root = math.sqrt(max(rt, 0.0))
+    f = (t - 15) / (1 + PSS78_K * (t - 15))
+    salinity = sum(a * root ** i for i, a in enumerate(PSS78_A)) + f * sum(
+        b * root ** i for i, b in enumerate(PSS78_B)
+    )
+    if salinity < 2:
+        # Hill et al. (1986) correction for fresh and brackish water.
+        x, y = 400 * rt, 100 * rt
+        salinity -= PSS78_A[0] / (1 + 1.5 * x + x ** 2) + PSS78_B[0] * f / (
+            1 + y ** 0.5 + y ** 1.5
+        )
+    return max(salinity, 0.0)
+
+
 @tool
 def salinity_calculator(conductivity: float) -> float:
     """
-    Calculate the brine salinity from a single conductivity measurement.
+    Calculate salinity from a single conductivity measurement.
 
-    This function estimates the salinity of a solution (e.g., feed water or concentrate)
-    based on its electrical conductivity, which is commonly measured in µS/cm in this dataset. 
-    Different exponential formulas are applied depending on whether the conductivity exceeds 
-    a threshold of 7500 µS/cm.
+    This function estimates the salinity of a solution (e.g., feed water,
+    permeate or concentrate) from its electrical conductivity in µS/cm, using
+    the public Practical Salinity Scale 1978 (PSS-78) with the Hill et al. (1986)
+    low-salinity extension. Water temperature is assumed to be 25 °C.
 
     Parameters
     ----------
     conductivity : float
-        Electrical conductivity of the solution (µS/cm).  
+        Electrical conductivity of the solution (µS/cm).
         Typically sourced from columns like 'conc_conductivity', 'perm_conductivity', or 'feed_conductivity'.
 
     Returns
     -------
     float
-        Estimated brine salinity corresponding to the given conductivity value.
+        Estimated salinity in mg/L (practical salinity times 1000, close to mg/L for these waters).
 
     Notes
     -----
-    - For conductivity > 7500 µS/cm, a high-conductivity model is applied.
-    - For conductivity <= 7500 µS/cm, a low-conductivity model is applied.
     - Non-numeric or missing values should be handled before calling this function.
     - Designed to work with individual float values (not pandas Series).
     """
-    if conductivity > 7500:
-        return 0.64 * conductivity
-    else:
-        return 0.64 * conductivity
+    return practical_salinity(float(conductivity)) * 1000
 
 
 @tool
@@ -73,9 +99,9 @@ def processed_mode(mode: int) -> str:
     -------
     str
         Operational state corresponding to the code:
-        - "produce" for mode codes 101–106  
-        - "flush" for mode codes 201–206  
-        - "offline" for all other codes
+        - "produce" for mode codes 101–106
+        - "flush" for mode codes 201–206
+        - "offline" for all other codes (for example 0)
 
     Notes
     -----

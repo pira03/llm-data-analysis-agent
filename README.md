@@ -30,7 +30,7 @@ Semantic few-shot retrieval (FAISS + local bge-small embeddings)
      │   finds the 3 most similar worked examples
      ▼
 LangGraph agent (Claude Opus 5.5 + tool calling)
-     │   ├── salinity_calculator  – converts conductivity to salinity
+     │   ├── salinity_calculator  – estimates salinity from conductivity
      │   └── processed_mode       – maps mode codes to produce / flush / offline
      ▼
 Generated pandas / Plotly code
@@ -41,7 +41,7 @@ Safety checks, then the code runs → DataFrame preview, printed output, chart
 
 **Key features**
 - **LangGraph state machine:** an agent ↔ tools loop with conditional edges and memory checkpointing.
-- **Domain tools:** custom `@tool` functions add plant-specific engineering knowledge, such as an empirical conductivity-to-salinity model.
+- **Domain tools:** custom `@tool` functions add plant-specific engineering knowledge, such as a conductivity-to-salinity conversion based on the public Practical Salinity Scale 1978 (PSS-78).
 - **Dynamic few-shot prompting:** a FAISS vector store retrieves the examples most relevant to each question, which makes the generated code more accurate.
 - **Fuzzy column matching:** the prompt rules let users refer to columns loosely ("first name" → `first_name`).
 - **Transparent output:** the app shows the retrieved examples and the generated code, so users can check what ran.

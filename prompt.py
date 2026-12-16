@@ -132,58 +132,27 @@ few_shots = [
     },
     {
         "input": "calculate col_salinity from col_conductivity",
-        "output": """def salinity_from_conductivity(conductivity):
-    return np.where(
-        conductivity > 7500,
-        0.64 * conductivity,
-        0.64 * conductivity
-    )
-
-df["col_salinity"] = salinity_from_conductivity(df["col_conductivity"])
+        "output": """df["col_salinity"] = df["col_conductivity"].apply(salinity_calculator)
 df"""
     },
     {
         "input": "calculate permeate salinity from perm conductivity",
-        "output": """def salinity_from_conductivity(conductivity):
-    return np.where(
-        conductivity > 7500,
-        0.64 * conductivity,
-        0.64 * conductivity
-    )
-
-df["permeate_salinity"] = salinity_from_conductivity(df["perm_conductivity"])
+        "output": """df["permeate_salinity"] = df["perm_conductivity"].apply(salinity_calculator)
 df"""
     },
     {
         "input": "calculate raw salinity from feed conductivity",
-        "output": """def salinity_from_conductivity(conductivity):
-    return np.where(
-        conductivity > 7500,
-        0.64 * conductivity,
-        0.64 * conductivity
-    )
-
-df["raw_salinity"] = salinity_from_conductivity(df["raw_conductivity"])
+        "output": """df["raw_salinity"] = df["feed_conductivity"].apply(salinity_calculator)
 df"""
     },
     {
         "input": "calculate brine salinity from conc conductivity",
-        "output": """def salinity_from_conductivity(conductivity):
-    return np.where(
-        conductivity > 7500,
-        0.64 * conductivity,
-        0.64 * conductivity
-    )
-
-df["brine_salinity"] = salinity_from_conductivity(df["conc_conductivity"])
+        "output": """df["brine_salinity"] = df["conc_conductivity"].apply(salinity_calculator)
 df"""
     },
     {
         "input": "calculate feed salinity",
-        "output": """df["feed_salinity"] = (
-    (df["raw_salinity"] * df["perm_flow"]) +
-    (df["brine_salinity"] * df["recirculation_flow"])
-) / df["feed_flow_rate"]
+        "output": """df["feed_salinity"] = df["feed_conductivity"].apply(salinity_calculator)
 df"""
     },
      {
