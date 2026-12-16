@@ -2,7 +2,7 @@
 
 **Ask questions about a CSV file in plain English and get the pandas code, the result and a chart back.**
 
-An AI agent built with LangGraph and Claude for analyzing industrial time-series data, such as sensor readings from a water treatment plant. You upload a CSV and type a request like *"plot permeate flow over time"* or *"how long was the plant in produce mode?"*. The agent writes the Python code, the app runs it, and the result is shown as a table, printed output or an interactive Plotly chart.
+An AI agent built with LangGraph and Claude for analyzing industrial time-series data, such as sensor readings from a water treatment plant. You upload a CSV and type a request like *"plot permeate flow over time"* or *"how long was the plant in produce mode?"*. The agent writes the Python code, the app runs it, and Claude sums up what the result shows in one or two plain sentences. The full result is shown below that as a table, printed output or an interactive Plotly chart.
 
 🔗 **Live demo:** [llm-data-analysis-agent.onrender.com](https://llm-data-analysis-agent.onrender.com/). It runs on Render's free plan, so the first visit after a quiet spell can take about a minute to wake up.
 🧪 **Try it with:** [`sample_data/demo_ro_plant_data.csv`](sample_data/demo_ro_plant_data.csv)
@@ -41,14 +41,18 @@ Generated pandas / Plotly code
      │
      ▼
 Safety checks, then the code runs → DataFrame preview, printed output, chart
+     │
+     ▼
+Short plain-language answer (Claude reads only the facts in the result)
 ```
 
 **Key features**
 - **LangGraph state machine:** an agent ↔ tools loop with conditional edges and memory checkpointing.
 - **Domain tools:** custom `@tool` functions add plant-specific engineering knowledge, such as a conductivity-to-salinity conversion based on the public Practical Salinity Scale 1978 (PSS-78).
 - **Dynamic few-shot prompting:** a FAISS vector store retrieves the examples most relevant to each question, which makes the generated code more accurate.
-- **Fuzzy column matching:** the prompt rules let users refer to columns loosely ("first name" → `first_name`).
-- **Transparent output:** the app shows the retrieved examples and the generated code, so users can check what ran.
+- **Plain-language answers:** after the code runs, a second Claude call reads only the facts in the result and says what they show, so the answer can't quote numbers that aren't there.
+- **Fuzzy column matching:** the prompt rules let users refer to columns loosely ("perm flow" → `perm_flow`).
+- **Transparent output:** a "How I got this" section shows the generated code and the worked examples it used, so users can check what ran.
 - **Export:** download the transformed dataset as a CSV.
 - **Safety guards:** an access code, a question limit per session, a 10 MB upload limit, and checks that stop the generated code from importing modules, reading files or reaching Python internals.
 
@@ -98,6 +102,7 @@ The free plan has 512 MB of memory, so `render.yaml` sets `EXAMPLE_MATCHING=word
 ├── scripts/make_sample_data.py  # Makes the synthetic sample data
 ├── safety.py          # Checks on the generated code before it runs
 ├── api_errors.py      # Clear messages when a Claude API call fails
+├── explain.py         # Turns each result into a short plain-language answer
 ├── render.yaml        # Render settings for hosting the demo
 ├── prompt.py          # System prompt and few-shot examples
 ├── notebooks/         # Exploration and prototyping

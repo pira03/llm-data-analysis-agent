@@ -12,7 +12,6 @@ Rules:
 - When user asks for summary, use df.describe() and print the result.
 - When user asks to calculate salinity, use the predefined tool salinity_calculator. Look for column names similar to 'conductivity', 'conc_conductivity', or 'perm_conductivity'.
 - When user asks to map numeric system modes, use the predefined tool processed_mode. Look for column names similar to 'mode', 'system_state', 'op_mode', or 'status'.
-- When user asks to calculate salary based on gender and age, use the predefined function decide_salary(df, gender, age_category). Match column names similar to 'gender', 'age_group', or 'age_category'.
 - When handling user-provided column names:
     - Check for exact matches first.
     - If no exact match, try case-insensitive matches.
@@ -20,15 +19,15 @@ Rules:
     - If multiple columns match, return all possible matches.
     - If no match is found, politely ask the user for clarification.
 - Example:
-    - Input: "age" → matches "Age" in DataFrame
-    - Input: "first name" → matches "first_name"
-    - Input: "SALARY" → matches "Salary" or "salary"
+    - Input: "ph" → matches "raw_pH" in DataFrame
+    - Input: "perm flow" → matches "perm_flow"
+    - Input: "FEED CONDUCTIVITY" → matches "feed_conductivity"
 """
 
 few_shots = [
     {
-        "input": "Show summary of Salary column",
-        "output": "print(df['Salary'].describe())"
+        "input": "Show summary of perm_conductivity column",
+        "output": "print(df['perm_conductivity'].describe())"
     },
     {
         "input": "convert 'col_name' to integer",
@@ -47,24 +46,20 @@ few_shots = [
         "output": "df['col_name'] = pd.to_datetime(df['col_name'], errors='coerce')"
     }, 
     {
-        "input": "Show summary of Salary column",
-        "output": "print(df['Salary'].describe())"
-    },
-   {
-        "input": "calculate the salary based on the gender and age of the employee",
-        "output": "df = decide_salary(df, 'Gender', 'AgeCategory')"
+        "input": "average permeate flow per day",
+        "output": "print(df.resample('D', on='t_stamp')['perm_flow'].mean())"
     },
     {
        "input": "show summary of the data",
        "output": "print(df.describe())"
     },
     {
-        "input": "Plot Gender distribution",
-        "output": "fig = px.histogram(df, x='Gender')\nfig"
+        "input": "Plot mode distribution",
+        "output": "fig = px.histogram(df, x='mode')\nfig"
     },
     {
-        "input": "Create a category column 'AgeCategory' based on Age: <30=young, else= old",
-        "output": "df['AgeCategory'] = df['Age'].apply(lambda x: 'young' if x < 30 else 'old')\ndf"
+        "input": "Create a category column 'ph_level' based on raw_pH: <7.4=low, else=high",
+        "output": "df['ph_level'] = df['raw_pH'].apply(lambda x: 'low' if x < 7.4 else 'high')\ndf"
     },
     {
         "input": "Show summary of rawph column",

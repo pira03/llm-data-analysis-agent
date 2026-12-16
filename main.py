@@ -6,6 +6,7 @@ import uuid
 import hmac
 import anthropic
 from api_errors import explain_api_error
+from explain import build_facts, explain_result
 from dotenv import load_dotenv
 from langchain_anthropic import ChatAnthropic
 from prompt import system_prompt
@@ -49,6 +50,23 @@ def get_agent():
     )
 
 
+@st.cache_resource
+def get_explainer():
+    """
+    A second Claude client that turns each result into one or two plain
+    sentences. Low effort keeps it quick and cheap, since it only reads a
+    short list of facts.
+    """
+    return ChatAnthropic(
+        model="claude-opus-5-5",
+        api_key=os.getenv("ANTHROPIC_API_KEY"),
+        max_tokens=4000,
+        output_config={"effort": "low"},
+        betas=["server-side-fallback-2026-07-01"],
+        model_kwargs={"fallbacks": "default"},
+    )
+
+
 def check_access_code():
     """
     Ask for the access code before showing the app. The code comes from the
@@ -67,7 +85,7 @@ def check_access_code():
     st.stop()
 
 
-st.title("Plant Time Series Data Analysis")
+st.title("Ask your plant data in plain English")
 check_access_code()
 if not os.getenv("ANTHROPIC_API_KEY"):
     st.error("ANTHROPIC_API_KEY isn't set. Add it to your .env file, or to the app's secrets when deployed.")
@@ -81,15 +99,24 @@ if main_agent.embedding_error:
     with st.expander("Details"):
         st.code(main_agent.embedding_error)
 
-st.write("This is a simple app to analyze plant data.")
+st.write(
+    "Upload a CSV of plant sensor readings and ask a question. "
+    "Claude writes the Python code, runs it and tells you what the result shows."
+)
 
-st.write("""Please make sure your csv file has the following columns:
-- time_stamp: should be a datetime style, the app will automatically convert it to the correct format.
-- mode: if is float, ask agent to convert it to a integer.
-""")
+st.write(
+    "Your CSV needs a `time_stamp` column with the date and time of each reading. "
+    "The app converts it to the right format. If a `mode` column is stored as "
+    "decimals, ask the app to convert it to whole numbers."
+)
+st.caption(
+    "No file to hand? Download the "
+    "[synthetic sample file](https://github.com/pira03/llm-data-analysis-agent/raw/main/sample_data/demo_ro_plant_data.csv). "
+    "It is made-up data for one month of a water treatment plant."
+)
 
 
-st.header("Upload Your CSV File")
+st.header("Upload your CSV file")
 uploaded_file = st.file_uploader("Choose a CSV file", type=['csv'])
 
 # Load CSV from uploaded file
@@ -97,7 +124,7 @@ if uploaded_file is not None and "df" not in st.session_state:
     try:
         df = prepare_dataframe(pd.read_csv(uploaded_file))
         st.session_state.df = df
-        st.success(f"CSV loaded successfully! Shape: {df.shape}")
+        st.success(f"Loaded {df.shape[0]:,} rows and {df.shape[1]} columns.")
         st.dataframe(df.head())
     except Exception as e:
         st.error("This file couldn't be read as a CSV with a time_stamp column.")
@@ -105,7 +132,7 @@ if uploaded_file is not None and "df" not in st.session_state:
             st.text(str(e))
 
 if "df" in st.session_state:
-    st.header("Ask Questions About Your Data")
+    st.header("Ask a question about your data")
     questions_used = st.session_state.get("questions_used", 0)
     questions_left = st.empty()
     questions_left.caption(f"Questions left in this session: {MAX_QUESTIONS - questions_used}")
@@ -120,13 +147,6 @@ if "df" in st.session_state:
 
         config = {"configurable": {"thread_id": str(uuid.uuid4())}}
         relevant_few_shots = main_agent.example_selector.select_examples({"input": user_input})
-
-        # Show retrieved examples before running the LLM
-        if relevant_few_shots:
-            st.subheader("Retrieved Few-Shot Examples")
-            for ex in relevant_few_shots:
-                st.write(f"**Q:** {ex['input']}")
-                st.code(ex['output'], language="python")
 
         example_prompt = PromptTemplate(
             input_variables=["input", "output"],
@@ -164,7 +184,9 @@ if "df" in st.session_state:
 
         # Claude's answer can hold more than the code, so keep only the code.
         generated_code = extract_code(last_message.text)
-        st.code(generated_code, language="python")
+
+        # The plain-language answer goes at the top, once the result is known.
+        answer_box = st.container()
 
         # The only things the generated code can use
         exec_namespace = {"df": st.session_state.get("df", None),
@@ -178,10 +200,13 @@ if "df" in st.session_state:
                           "math": math
                           }
 
+        columns_before = list(exec_namespace["df"].columns) if exec_namespace["df"] is not None else []
+        code_ran = False
         output_buffer = io.StringIO()
         try:
             with redirect_stdout(output_buffer):
                 run_code(generated_code, exec_namespace)
+            code_ran = True
         except UnsafeCodeError as e:
             st.error(f"This code wasn't run for safety reasons. {e}")
         except Exception as e:
@@ -205,7 +230,37 @@ if "df" in st.session_state:
         # Display Plotly figure
         if "fig" in exec_namespace:
             st.subheader("Plot")
-            st.plotly_chart(exec_namespace["fig"], use_container_width=True)
+            st.plotly_chart(exec_namespace["fig"], width="stretch")
+
+        if code_ran:
+            facts = build_facts(
+                user_input,
+                captured_output,
+                columns_before,
+                exec_namespace.get("df"),
+                exec_namespace.get("fig"),
+            )
+            with answer_box:
+                st.subheader("Answer")
+                with st.spinner("Writing a short answer..."):
+                    try:
+                        answer = explain_result(get_explainer(), facts)
+                    except Exception:
+                        answer = None
+                if answer:
+                    # Escape $ so Streamlit doesn't read it as a math formula.
+                    st.write(answer.replace("$", "\\$"))
+                else:
+                    st.caption("A short answer isn't available this time. The result is below.")
+
+        with st.expander("How I got this"):
+            st.write("**The code Claude wrote and ran**")
+            st.code(generated_code, language="python")
+            if relevant_few_shots:
+                st.write("**Similar worked examples it used as a guide**")
+                for ex in relevant_few_shots:
+                    st.write(f"**Q:** {ex['input']}")
+                    st.code(ex['output'], language="python")
 
 
 if "df" in st.session_state and st.button("Save as CSV"):
