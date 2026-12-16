@@ -11,9 +11,11 @@ from typing import TypedDict, Annotated
 import operator
 from langchain_core.messages import AnyMessage, SystemMessage, ToolMessage, HumanMessage
 import json
+import os
+import re
 import uuid
 from langchain_community.vectorstores import FAISS
-from langchain_core.example_selectors import SemanticSimilarityExampleSelector
+from langchain_core.example_selectors import BaseExampleSelector, SemanticSimilarityExampleSelector
 from langchain_core.embeddings import Embeddings
 from prompt import few_shots
 
@@ -91,24 +93,92 @@ def processed_mode(mode: int) -> str:
 
 
 
+# Where the embedding model is saved. A folder inside the project, so it
+# survives restarts and is easy to delete. Set FASTEMBED_CACHE_PATH to change it.
+EMBEDDING_CACHE_DIR = os.getenv(
+    "FASTEMBED_CACHE_PATH",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache", "fastembed"),
+)
+
+
+class EmbeddingLoadError(RuntimeError):
+    """The embedding model could not be downloaded or loaded."""
+
+
 class LocalEmbeddings(Embeddings):
     """
     Free embeddings that run on the server, with no API key.
 
     Anthropic has no embeddings API, so the few-shot search uses a small
     open model (BAAI/bge-small-en-v1.5, about 70 MB) through FastEmbed.
-    The model downloads on first use and is then cached.
+    The model downloads from Hugging Face on first use and is then cached
+    in EMBEDDING_CACHE_DIR.
     """
 
-    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5"):
+    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5", cache_dir: str = EMBEDDING_CACHE_DIR):
         from fastembed import TextEmbedding
-        self.model = TextEmbedding(model_name=model_name)
+        from loguru import logger as fastembed_logger
+
+        # FastEmbed logs the real download error and then raises a vague
+        # "could not load model" error. Collect the log lines so the message
+        # we show says what actually went wrong.
+        problems = []
+        sink_id = fastembed_logger.add(
+            lambda message: problems.append(message.record["message"]),
+            level="ERROR",
+        )
+        try:
+            self.model = TextEmbedding(model_name=model_name, cache_dir=cache_dir)
+        except Exception as error:
+            reasons = [
+                line.replace(" Falling back to other sources.", "")
+                for line in dict.fromkeys(problems)
+                if "sleeping for" not in line
+            ]
+            details = "\n".join(reasons) or str(error)
+            raise EmbeddingLoadError(
+                f"Could not load the embedding model {model_name}.\n"
+                f"Cache folder: {cache_dir}\n"
+                f"Reason: {details}"
+            ) from error
+        finally:
+            fastembed_logger.remove(sink_id)
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         return [vector.tolist() for vector in self.model.embed(texts)]
 
     def embed_query(self, text: str) -> list[float]:
         return self.embed_documents([text])[0]
+
+
+class KeywordExampleSelector(BaseExampleSelector):
+    """
+    Backup example picker for when the embedding model can't load.
+
+    It picks the few-shot examples that share the most words with the
+    question. Less smart than the embedding search, but it needs no
+    download, so the app keeps working.
+    """
+
+    def __init__(self, examples, k=3):
+        self.examples = examples
+        self.k = k
+
+    @staticmethod
+    def _words(text):
+        return set(re.findall(r"[a-z0-9_]+", str(text).lower()))
+
+    def add_example(self, example):
+        self.examples.append(example)
+
+    def select_examples(self, input_variables):
+        question = self._words(input_variables.get("input", ""))
+        scored = [
+            (len(question & self._words(example["input"])), index)
+            for index, example in enumerate(self.examples)
+        ]
+        scored.sort(key=lambda pair: (-pair[0], pair[1]))
+        return [self.examples[index] for _, index in scored[: self.k]]
 
 
 class AgentState(TypedDict):
@@ -121,18 +191,25 @@ class MainAgent:
         self.system_prompt = system_prompt
         self.debug = debug
 
-        self.embeddings = LocalEmbeddings()
-
         # Build the example selector. It embeds the few-shot examples once
-        # and stores them in a FAISS index.
-        self.example_selector = SemanticSimilarityExampleSelector.from_examples(
-            examples=few_shots,           # your list of few-shot examples
-            embeddings=self.embeddings,
-            input_keys=["input"],
-            k=3,
-            vectorstore_cls=FAISS         # optional
-        )
-        
+        # and stores them in a FAISS index. If the embedding model can't be
+        # downloaded, fall back to simple word matching so the app still runs.
+        self.embedding_error = None
+        try:
+            self.embeddings = LocalEmbeddings()
+            self.example_selector = SemanticSimilarityExampleSelector.from_examples(
+                examples=few_shots,
+                embeddings=self.embeddings,
+                input_keys=["input"],
+                k=3,
+                vectorstore_cls=FAISS,
+            )
+        except EmbeddingLoadError as error:
+            self.embedding_error = str(error)
+            self.embeddings = None
+            self.example_selector = KeywordExampleSelector(few_shots, k=3)
+            print(f"Warning: {error}\nUsing word matching to pick examples instead.")
+
 
         # build state graph
         graph_agent = StateGraph(AgentState)

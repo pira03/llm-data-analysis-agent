@@ -18,3 +18,6 @@ __pycache__/
 
 # Local Streamlit secrets. Never commit this file.
 .streamlit/secrets.toml
+
+# Downloaded embedding model
+.cache/

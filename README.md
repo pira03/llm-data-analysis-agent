@@ -65,6 +65,8 @@ streamlit run main.py
 
 Upload `sample_data/sample_plant_data.csv` to try it out. The first run downloads the small embedding model (about 70 MB).
 
+The model is saved in the `.cache/fastembed` folder inside the project. If the download fails, the app still runs. It picks examples by matching words instead, and shows the reason in a Details box. To try the download again, delete `.cache/fastembed` and restart the app.
+
 ## Deploy on Streamlit Community Cloud
 1. In the Anthropic Console, create a workspace for this demo, set a monthly spend limit on it, and create an API key in that workspace.
 2. On share.streamlit.io, create an app from this repository with `main.py` as the main file.

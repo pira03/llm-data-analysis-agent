@@ -69,6 +69,13 @@ def check_access_code():
 st.title("Plant Time Series Data Analysis")
 check_access_code()
 main_agent = get_agent()
+if main_agent.embedding_error:
+    st.info(
+        "The embedding model couldn't download, so the app is picking examples "
+        "by matching words instead. Answers may be a little less accurate."
+    )
+    with st.expander("Details"):
+        st.code(main_agent.embedding_error)
 
 st.write("This is a simple app to analyze plant data.")
 
