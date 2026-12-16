@@ -207,9 +207,9 @@ fig = px.line(df, x=x_col, y='raw_conductivity')"""
     {
         "input": "Plot permeate flow vs time",
         "output": """
-df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce', infer_datetime_format=True)
+df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce')
 df = df.dropna(subset=['t_stamp'])
-if pd.api.types.is_datetime64tz_dtype(df['t_stamp']):
+if isinstance(df['t_stamp'].dtype, pd.DatetimeTZDtype):
     df['t_stamp'] = df['t_stamp'].dt.tz_localize(None)
 fig = px.line(df, x='t_stamp', y='perm_flow', title="Permeate Flow vs Time")
 fig.show()
@@ -218,9 +218,9 @@ fig.show()
     {
         "input": "Visualize conductivity over timestamp",
         "output": """
-df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce', infer_datetime_format=True)
+df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce')
 df = df.dropna(subset=['t_stamp'])
-if pd.api.types.is_datetime64tz_dtype(df['t_stamp']):
+if isinstance(df['t_stamp'].dtype, pd.DatetimeTZDtype):
     df['t_stamp'] = df['t_stamp'].dt.tz_localize(None)
 fig = px.line(df, x='t_stamp', y='raw_conductivity', title="Conductivity vs Time")
 fig.show()
@@ -229,9 +229,9 @@ fig.show()
     {
         "input": "Make a line chart of pH values against date",
         "output": """
-df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce', infer_datetime_format=True)
+df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce')
 df = df.dropna(subset=['t_stamp'])
-if pd.api.types.is_datetime64tz_dtype(df['t_stamp']):
+if isinstance(df['t_stamp'].dtype, pd.DatetimeTZDtype):
     df['t_stamp'] = df['t_stamp'].dt.tz_localize(None)
 fig = px.line(df, x='t_stamp', y='raw_pH', title="Raw pH vs Time")
 fig.show()
@@ -240,27 +240,27 @@ fig.show()
     {
         "input": "Convert t_stamp to datetime",
         "output": """
-df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce', infer_datetime_format=True)
+df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce')
 df = df.dropna(subset=['t_stamp'])
-if pd.api.types.is_datetime64tz_dtype(df['t_stamp']):
+if isinstance(df['t_stamp'].dtype, pd.DatetimeTZDtype):
     df['t_stamp'] = df['t_stamp'].dt.tz_localize(None)
 """
     },
     {
         "input": "Fix timestamp column for analysis",
         "output": """
-df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce', infer_datetime_format=True)
+df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce')
 df = df.dropna(subset=['t_stamp'])
-if pd.api.types.is_datetime64tz_dtype(df['t_stamp']):
+if isinstance(df['t_stamp'].dtype, pd.DatetimeTZDtype):
     df['t_stamp'] = df['t_stamp'].dt.tz_localize(None)
 """
     },
     {
         "input": "Make sure time_stamp is parsable",
         "output": """
-df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce', infer_datetime_format=True)
+df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce')
 df = df.dropna(subset=['t_stamp'])
-if pd.api.types.is_datetime64tz_dtype(df['t_stamp']):
+if isinstance(df['t_stamp'].dtype, pd.DatetimeTZDtype):
     df['t_stamp'] = df['t_stamp'].dt.tz_localize(None)
 """
     },

@@ -1,31 +1,41 @@
 import streamlit as st
-from chatbot import MainAgent, salinity_calculator, processed_mode, load_csv_from_path, save_csv
-from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage, AnyMessage
+from chatbot import MainAgent, salinity_calculator, processed_mode, prepare_dataframe
+from langchain_core.messages import HumanMessage, SystemMessage
 import uuid
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI 
+from langchain_openai import ChatOpenAI
 from prompt import system_prompt
 import os
 import io
 import sys
 import pandas as pd
+import numpy as np
+import plotly.express as px
 import math
 import traceback
 from langchain_core.prompts import FewShotPromptTemplate, PromptTemplate
 
 load_dotenv()
-key= os.getenv("OPENAI_API_KEY")
-
-# Initialize GPT-5 Nano
-llm = ChatOpenAI(openai_api_key=key, model_name="gpt-5-mini", temperature=0.2 )
 
 
-main_agent = MainAgent(
-    llm, 
-    [salinity_calculator, processed_mode], 
-    system_prompt,
-    debug=True
+@st.cache_resource
+def get_agent():
+    """
+    Build the agent once per server process. Streamlit reruns this script on
+    every click, so without the cache the few-shot examples would be sent to
+    the OpenAI embeddings API again on every click.
+    """
+    key = os.getenv("OPENAI_API_KEY")
+    llm = ChatOpenAI(api_key=key, model="gpt-5-mini", temperature=0.2)
+    return MainAgent(
+        llm,
+        [salinity_calculator, processed_mode],
+        system_prompt,
+        debug=False,
     )
+
+
+main_agent = get_agent()
 st.title("Plant Time Series Data Analysis")
 
 st.write("This is a simple app to analyze plant data.")
@@ -42,13 +52,7 @@ uploaded_file = st.file_uploader("Choose a CSV file", type=['csv'])
 # Load CSV from uploaded file
 if uploaded_file is not None and "df" not in st.session_state:
     try:
-        df = pd.read_csv(uploaded_file)
-        df.columns = df.columns.str.strip()
-        df.rename(columns={'time_stamp': 't_stamp'}, inplace=True)
-        df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce', infer_datetime_format=True)
-        df = df.dropna(subset=['t_stamp'])
-        if pd.api.types.is_datetime64tz_dtype(df['t_stamp']):
-            df['t_stamp'] = df['t_stamp'].dt.tz_localize(None)
+        df = prepare_dataframe(pd.read_csv(uploaded_file))
         st.session_state.df = df
         
         
@@ -103,6 +107,8 @@ if "df" in st.session_state:
                             "salinity_calculator": salinity_calculator,
                             "processed_mode": processed_mode,
                             "pd": pd,
+                            "np": np,
+                            "px": px,
                             "math": math
                             }
 

@@ -15,10 +15,8 @@ from langchain_core.messages import AnyMessage, SystemMessage, ToolMessage, Huma
 import json
 import uuid
 from langchain_community.vectorstores import FAISS
-from langchain.prompts.example_selector import SemanticSimilarityExampleSelector
-from langchain.docstore.document import Document  
-from langchain_openai import OpenAI
-from langchain.embeddings.openai import OpenAIEmbeddings 
+from langchain_core.example_selectors import SemanticSimilarityExampleSelector
+from langchain_openai import OpenAIEmbeddings
 from prompt import few_shots
 
 
@@ -105,18 +103,10 @@ class MainAgent:
         self.system_prompt = system_prompt
         self.debug = debug
 
-        self.embeddings = OpenAIEmbeddings(openai_api_key=os.getenv("OPENAI_API_KEY"))
+        self.embeddings = OpenAIEmbeddings(api_key=os.getenv("OPENAI_API_KEY"))
 
-        # build vectorstore and example selector
-        documents = []
-    
-        for example in few_shots:
-            # Create a document with the combined text
-            text = f"{example['input']} {example['output']}"
-            doc = Document(page_content=text, metadata=example)
-            documents.append(doc)
-
-        self.vectorstore = FAISS.from_documents(documents, embedding=self.embeddings)
+        # Build the example selector. It embeds the few-shot examples once
+        # and stores them in a FAISS index.
         self.example_selector = SemanticSimilarityExampleSelector.from_examples(
             examples=few_shots,           # your list of few-shot examples
             embeddings=self.embeddings,
@@ -231,18 +221,26 @@ def run_agent(main_agent, user_input):
 # -------------------------------
 # CSV Loading and Management
 # -------------------------------
+def prepare_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Clean column names and turn the time column into a datetime column
+    with no time zone. Works with pandas 2 and pandas 3.
+    """
+    df.columns = df.columns.str.strip()
+    df = df.rename(columns={'time_stamp': 't_stamp'})
+    df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce')
+    df = df.dropna(subset=['t_stamp'])
+    if isinstance(df['t_stamp'].dtype, pd.DatetimeTZDtype):
+        df['t_stamp'] = df['t_stamp'].dt.tz_localize(None)
+    return df
+
+
 def load_csv_from_path(file_path: str) -> tuple[pd.DataFrame, str]:
     """
     Load CSV from file path and return DataFrame with success/error message
     """
     try:
-        df = pd.read_csv(file_path.strip())
-        df.columns = df.columns.str.strip()
-        df.rename(columns={'time_stamp': 't_stamp'}, inplace=True)
-        df['t_stamp'] = pd.to_datetime(df['t_stamp'], errors='coerce', infer_datetime_format=True)
-        df = df.dropna(subset=['t_stamp'])
-        if pd.api.types.is_datetime64tz_dtype(df['t_stamp']):
-            df['t_stamp'] = df['t_stamp'].dt.tz_localize(None)
+        df = prepare_dataframe(pd.read_csv(file_path.strip()))
         return df, f"CSV loaded from {file_path}"
     except Exception as e:
         return None, f"Error loading CSV: {str(e)}"
