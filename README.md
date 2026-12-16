@@ -4,7 +4,7 @@
 
 An AI agent built with LangGraph and Claude for analyzing industrial time-series data, such as sensor readings from a water treatment plant. You upload a CSV and type a request like *"plot permeate flow over time"* or *"how long was the plant in produce mode?"*. The agent writes the Python code, the app runs it, and the result is shown as a table, printed output or an interactive Plotly chart.
 
-🔗 **Live demo:** coming soon on Streamlit Community Cloud. The demo asks for an access code to keep API costs under control.
+🔗 **Live demo:** [llm-data-analysis-agent.onrender.com](https://llm-data-analysis-agent.onrender.com/). It runs on Render's free plan, so the first visit after a quiet spell can take about a minute to wake up.
 🧪 **Try it with:** [`sample_data/demo_ro_plant_data.csv`](sample_data/demo_ro_plant_data.csv)
 
 ## Sample data
@@ -13,7 +13,11 @@ The sample file is synthetic. It is made-up data for one month of a reverse osmo
 
 Columns: `time_stamp`, `mode` (101 to 106 produce, 201 to 206 flush, 0 offline), `feed_flow_rate`, `perm_flow`, `feed_conductivity`, `perm_conductivity`, `conc_conductivity` and `raw_pH`.
 
-<!-- Add a screenshot or GIF of the app here: ![Demo](assets/demo.gif) -->
+## Demo
+
+![Demo of the app answering three questions](assets/demo.gif)
+
+The demo uses made-up (synthetic) sample data. It shows three real questions asked on the live app: a plot of permeate flow over time, a brine salinity calculation and a statistical summary.
 
 ---
 
