@@ -5,7 +5,13 @@
 An AI agent built with LangGraph and Claude for analyzing industrial time-series data, such as sensor readings from a water treatment plant. You upload a CSV and type a request like *"plot permeate flow over time"* or *"how long was the plant in produce mode?"*. The agent writes the Python code, the app runs it, and the result is shown as a table, printed output or an interactive Plotly chart.
 
 🔗 **Live demo:** coming soon on Streamlit Community Cloud. The demo asks for an access code to keep API costs under control.
-🧪 **Try it with:** [`sample_data/sample_plant_data.csv`](sample_data/sample_plant_data.csv)
+🧪 **Try it with:** [`sample_data/demo_ro_plant_data.csv`](sample_data/demo_ro_plant_data.csv)
+
+## Sample data
+
+The sample file is synthetic. It is made-up data for one month of a reverse osmosis (RO) water treatment plant, at one reading per minute. No values come from a real plant. It follows a typical pattern: a daily cycle, a 10-minute flush every 6 hours, slow membrane fouling, and an 8-hour cleaning stop in the middle of the month that brings performance back. Noise is kept low on purpose, so the data is easy to read and clearly not real. Two short spikes in permeate conductivity are added for anomaly questions.
+
+Columns: `time_stamp`, `mode` (101 to 106 produce, 201 to 206 flush, 0 offline), `feed_flow_rate`, `perm_flow`, `feed_conductivity`, `perm_conductivity`, `conc_conductivity` and `raw_pH`.
 
 <!-- Add a screenshot or GIF of the app here: ![Demo](assets/demo.gif) -->
 
@@ -63,7 +69,7 @@ cp .env.example .env        # then add your Anthropic API key
 streamlit run main.py
 ```
 
-Upload `sample_data/sample_plant_data.csv` to try it out. The first run downloads the small embedding model (about 70 MB).
+Upload `sample_data/demo_ro_plant_data.csv` to try it out. The first run downloads the small embedding model (about 70 MB).
 
 The model is saved in the `.cache/fastembed` folder inside the project. If the download fails, the app still runs. It picks examples by matching words instead, and shows the reason in a Details box. To try the download again, delete `.cache/fastembed` and restart the app.
 
@@ -76,11 +82,12 @@ The model is saved in the `.cache/fastembed` folder inside the project. If the d
 ```
 ├── main.py            # Streamlit UI and code execution
 ├── chatbot.py         # LangGraph agent, tools, few-shot retriever
+├── scripts/make_sample_data.py  # Makes the synthetic sample data
 ├── safety.py          # Checks on the generated code before it runs
 ├── api_errors.py      # Clear messages when a Claude API call fails
 ├── prompt.py          # System prompt and few-shot examples
 ├── notebooks/         # Exploration and prototyping
-└── sample_data/       # Synthetic plant data for the demo
+└── sample_data/       # Made-up reverse osmosis plant data for the demo
 ```
 
 ## Limitations and next steps
