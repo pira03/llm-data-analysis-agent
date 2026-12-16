@@ -39,25 +39,31 @@ def _numbers(values) -> pd.Series | None:
 LONG_DECIMAL = re.compile(r"(?<![\d.])-?\d+\.\d{3,}(?![\d.])")
 
 
-def _round(value: float) -> str:
-    """Round to about 4 significant figures, without scientific notation.
+def format_number(value) -> str:
+    """Show a number with at most 2 decimal places.
 
-    Whole-number digits are never dropped: 123456.789 becomes 123457.
+    Whole numbers keep no decimals (43200). Values below 0.01 keep 2
+    significant figures, so they don't show as 0.00. Only the display
+    changes; the data itself is never rounded.
     """
     value = float(value)
-    if value == 0 or not pd.notna(value):
-        return f"{value:g}"
-    whole_digits = len(str(int(abs(value)))) if abs(value) >= 1 else 0
-    if whole_digits >= 4:
-        return f"{round(value):d}"
-    if whole_digits:
-        return f"{round(value, 4 - whole_digits):.10g}"
-    return f"{float(f'{value:.4g}'):.10g}"
+    if not pd.notna(value) or value in (float("inf"), float("-inf")):
+        return str(value)
+    if value == int(value):
+        return f"{value:.0f}"
+    if abs(value) < 0.01:
+        return f"{value:.2g}"
+    text = f"{value:.2f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
 
 
-def _round_text(text: str) -> str:
-    """Shorten long decimals in printed output, e.g. 2807.027948 to 2807."""
-    return LONG_DECIMAL.sub(lambda m: _round(float(m.group())), text)
+def round_text(text: str) -> str:
+    """Shorten long decimals in printed output, e.g. 4771.632777 to 4771.63."""
+    return LONG_DECIMAL.sub(lambda m: format_number(float(m.group())), text)
+
+
+_round = format_number
+_round_text = round_text
 
 
 def _describe(series: pd.Series) -> str:

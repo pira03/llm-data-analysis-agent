@@ -6,7 +6,7 @@ import uuid
 import hmac
 import anthropic
 from api_errors import explain_api_error
-from explain import build_facts, explain_result
+from explain import build_facts, explain_result, round_text
 from dotenv import load_dotenv
 from langchain_anthropic import ChatAnthropic
 from prompt import system_prompt
@@ -19,6 +19,13 @@ import math
 import traceback
 from contextlib import redirect_stdout
 from langchain_core.prompts import FewShotPromptTemplate, PromptTemplate
+
+
+def _two_decimals(value: float) -> str:
+    """Print a float with 2 decimal places, or 2 significant figures if tiny."""
+    if value != 0 and abs(value) < 0.01:
+        return f"{value:.2g}"
+    return f"{value:.2f}"
 
 load_dotenv()
 
@@ -205,7 +212,10 @@ if "df" in st.session_state:
         code_ran = False
         output_buffer = io.StringIO()
         try:
-            with redirect_stdout(output_buffer):
+            # Show numbers with 2 decimal places in printed tables. This only
+            # changes how numbers are printed; the data itself is not rounded.
+            with redirect_stdout(output_buffer), pd.option_context(
+                    "display.float_format", _two_decimals):
                 run_code(generated_code, exec_namespace)
             code_ran = True
         except UnsafeCodeError as e:
@@ -217,7 +227,7 @@ if "df" in st.session_state:
                 st.text(traceback.format_exc())
 
         # Get captured output
-        captured_output = output_buffer.getvalue().strip()
+        captured_output = round_text(output_buffer.getvalue().strip())
         if captured_output:
             st.subheader("Output")
             st.code(captured_output)
