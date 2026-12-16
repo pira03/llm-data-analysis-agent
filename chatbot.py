@@ -221,20 +221,27 @@ class MainAgent:
         # and stores them in a FAISS index. If the embedding model can't be
         # downloaded, fall back to simple word matching so the app still runs.
         self.embedding_error = None
-        try:
-            self.embeddings = LocalEmbeddings()
-            self.example_selector = SemanticSimilarityExampleSelector.from_examples(
-                examples=few_shots,
-                embeddings=self.embeddings,
-                input_keys=["input"],
-                k=3,
-                vectorstore_cls=FAISS,
-            )
-        except EmbeddingLoadError as error:
-            self.embedding_error = str(error)
-            self.embeddings = None
+        self.embeddings = None
+        # On small hosts, set EXAMPLE_MATCHING=words to skip the embedding
+        # model. It saves memory and start-up time, at a small cost in accuracy.
+        if os.getenv("EXAMPLE_MATCHING", "").strip().lower() == "words":
             self.example_selector = KeywordExampleSelector(few_shots, k=3)
-            print(f"Warning: {error}\nUsing word matching to pick examples instead.")
+            print("EXAMPLE_MATCHING=words, so the app picks examples by matching words.")
+        else:
+            try:
+                self.embeddings = LocalEmbeddings()
+                self.example_selector = SemanticSimilarityExampleSelector.from_examples(
+                    examples=few_shots,
+                    embeddings=self.embeddings,
+                    input_keys=["input"],
+                    k=3,
+                    vectorstore_cls=FAISS,
+                )
+            except EmbeddingLoadError as error:
+                self.embedding_error = str(error)
+                self.embeddings = None
+                self.example_selector = KeywordExampleSelector(few_shots, k=3)
+                print(f"Warning: {error}\nUsing word matching to pick examples instead.")
 
 
         # build state graph

@@ -1,0 +1,22 @@
+# Render Blueprint for the demo. Render reads this file when you create the
+# service from the repo. The API key and access code are typed in Render's
+# dashboard, never stored here.
+services:
+  - type: web
+    name: llm-data-analysis-agent
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run main.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
+    healthCheckPath: /_stcore/health
+    autoDeployTrigger: commit
+    envVars:
+      # Python version is set in the .python-version file.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: APP_ACCESS_CODE
+        sync: false
+      # The free plan has 512 MB of memory. Word matching keeps the app well
+      # under that. Delete this line to use the embedding model instead.
+      - key: EXAMPLE_MATCHING
+        value: words

@@ -71,10 +71,19 @@ streamlit run main.py
 
 Upload `sample_data/demo_ro_plant_data.csv` to try it out. The first run downloads the small embedding model (about 70 MB).
 
-The model is saved in the `.cache/fastembed` folder inside the project. If the download fails, the app still runs. It picks examples by matching words instead, and shows the reason in a Details box. To try the download again, delete `.cache/fastembed` and restart the app.
+The model is saved in the `.cache/fastembed` folder inside the project. If the download fails, the app still runs. It picks examples by matching words instead, and shows the reason in a Details box. To try the download again, delete `.cache/fastembed` and restart the app. To skip the model, set `EXAMPLE_MATCHING=words`.
+
+## Deploy on Render
+The repo has a `render.yaml` file, so Render sets up the service for you.
+
+1. In the Anthropic Console, create a workspace for this demo, set a monthly spend limit on it, and create an API key in that workspace.
+2. On render.com, sign in with GitHub and choose New, then Blueprint. Pick this repository.
+3. When Render asks, enter `ANTHROPIC_API_KEY` and `APP_ACCESS_CODE`.
+
+The free plan has 512 MB of memory, so `render.yaml` sets `EXAMPLE_MATCHING=words`. The app then picks examples by matching words and skips the embedding model. A free service sleeps after 15 minutes without visitors, and the first visit after that takes about a minute to load.
 
 ## Deploy on Streamlit Community Cloud
-1. In the Anthropic Console, create a workspace for this demo, set a monthly spend limit on it, and create an API key in that workspace.
+1. Create an API key with a spend limit, as in step 1 above.
 2. On share.streamlit.io, create an app from this repository with `main.py` as the main file.
 3. In the app's secrets, add `ANTHROPIC_API_KEY` and `APP_ACCESS_CODE`.
 
@@ -85,6 +94,7 @@ The model is saved in the `.cache/fastembed` folder inside the project. If the d
 ├── scripts/make_sample_data.py  # Makes the synthetic sample data
 ├── safety.py          # Checks on the generated code before it runs
 ├── api_errors.py      # Clear messages when a Claude API call fails
+├── render.yaml        # Render settings for hosting the demo
 ├── prompt.py          # System prompt and few-shot examples
 ├── notebooks/         # Exploration and prototyping
 └── sample_data/       # Made-up reverse osmosis plant data for the demo
