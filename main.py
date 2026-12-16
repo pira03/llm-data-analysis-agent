@@ -228,13 +228,13 @@ if "df" in st.session_state:
             st.plotly_chart(exec_namespace["fig"], width="stretch")
 
         # Keep the updated DataFrame only if the code left a DataFrame behind.
-        # The preview stays folded unless the question changed the data,
-        # for example by adding a column.
+        # The preview always starts folded. Its label says when the question
+        # changed the data, for example by adding a column.
         if isinstance(exec_namespace.get("df"), pd.DataFrame):
             st.session_state.df = exec_namespace["df"]
             data_changed = df_before is None or not exec_namespace["df"].equals(df_before)
             label = "Data preview (updated)" if data_changed else "Data preview"
-            with st.expander(label, expanded=data_changed):
+            with st.expander(label, expanded=False):
                 st.dataframe(exec_namespace["df"].head(10))
 
         if code_ran:
