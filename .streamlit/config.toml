@@ -1,0 +1,3 @@
+[server]
+# Largest CSV a visitor can upload, in megabytes
+maxUploadSize = 10

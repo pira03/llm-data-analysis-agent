@@ -1,7 +1,5 @@
 
-import os
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI 
 import plotly.express as px
 import pandas as pd
 from langchain_core.tools import tool
@@ -16,7 +14,7 @@ import json
 import uuid
 from langchain_community.vectorstores import FAISS
 from langchain_core.example_selectors import SemanticSimilarityExampleSelector
-from langchain_openai import OpenAIEmbeddings
+from langchain_core.embeddings import Embeddings
 from prompt import few_shots
 
 
@@ -93,6 +91,26 @@ def processed_mode(mode: int) -> str:
 
 
 
+class LocalEmbeddings(Embeddings):
+    """
+    Free embeddings that run on the server, with no API key.
+
+    Anthropic has no embeddings API, so the few-shot search uses a small
+    open model (BAAI/bge-small-en-v1.5, about 70 MB) through FastEmbed.
+    The model downloads on first use and is then cached.
+    """
+
+    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5"):
+        from fastembed import TextEmbedding
+        self.model = TextEmbedding(model_name=model_name)
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [vector.tolist() for vector in self.model.embed(texts)]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self.embed_documents([text])[0]
+
+
 class AgentState(TypedDict):
     messages: Annotated[list[AnyMessage], operator.add]
 
@@ -103,7 +121,7 @@ class MainAgent:
         self.system_prompt = system_prompt
         self.debug = debug
 
-        self.embeddings = OpenAIEmbeddings(api_key=os.getenv("OPENAI_API_KEY"))
+        self.embeddings = LocalEmbeddings()
 
         # Build the example selector. It embeds the few-shot examples once
         # and stores them in a FAISS index.
